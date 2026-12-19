@@ -12,7 +12,22 @@ This branch (`rocm`) carries the patches needed for a working AMD setup:
 | `Add HEARTMULA_NO_COMPILE escape hatch...` | `torch.compile` + prefix KV cache is ~5x slower; set `HEARTMULA_NO_COMPILE=1`. |
 | `Force math SDPA on ROCm...` | Fused SDPA miscomputes the local decoder on gfx1151 (noisy/unintelligible vocals). |
 
-## Setup
+## Quick start
+
+```bash
+git clone -b rocm git@github.com:brunobarbosaux-ai/heartlib.git heartlib-rocm
+cd heartlib-rocm
+bash scripts/rocm/setup.sh --download     # venv + deps + ~22 GB weights
+PYTORCH_HIP_ALLOC_CONF=expandable_segments:True HEARTMULA_NO_COMPILE=1 \
+  .venv/bin/python scripts/rocm/bench_gen.py --model_path ./ckpt \
+  --seconds 120 --save_path ./out_120s.wav
+```
+
+`bench_gen.py` prints load / backbone / codec timings, frames/s, RTF and peak VRAM.
+Use `--sdpa fused` to test whether the fused kernels work on your ROCm arch
+(gfx1100 may not need the math workaround; gfx1151 does).
+
+## Manual setup
 
 ```bash
 uv venv --python 3.12 .venv
