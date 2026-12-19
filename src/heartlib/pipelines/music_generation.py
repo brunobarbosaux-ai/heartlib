@@ -360,7 +360,31 @@ class HeartMuLaGenPipeline:
         frames = model_outputs["frames"].to(self.codec_device)
         wav = self.codec.detokenize(frames)
         self._unload()
-        torchaudio.save(save_path, wav.to(torch.float32).cpu(), 48000)
+        # torchaudio.save routes through torchcodec, which hard-requires CUDA's
+        # libnvrtc and fails on ROCm. Write WAV/FLAC/OGG via soundfile instead,
+        # and re-encode to mp3 with ffmpeg when requested.
+        audio = wav.to(torch.float32).cpu()
+        ext = os.path.splitext(save_path)[1].lower()
+        if ext in (".wav", ".flac", ".ogg"):
+            import soundfile as _sf
+
+            _sf.write(save_path, audio.T.numpy(), 48000)
+        else:
+            import subprocess
+            import tempfile
+
+            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
+                tmp = tf.name
+            try:
+                import soundfile as _sf
+
+                _sf.write(tmp, audio.T.numpy(), 48000)
+                subprocess.run(
+                    ["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, save_path],
+                    check=True,
+                )
+            finally:
+                os.unlink(tmp)
 
     def __call__(self, inputs: Dict[str, Any], **kwargs):
         preprocess_kwargs, forward_kwargs, postprocess_kwargs = (
