@@ -1,7 +1,7 @@
 # Running heartlib on AMD ROCm
 
-Validated on **Radeon 8060S (gfx1151, Ryzen AI MAX+ 395)**, Linux, ROCm 7.2.1,
-Python 3.12, `torch 2.14.1+rocm7.2`.
+Validated on **Radeon 8060S (gfx1151, Ryzen AI MAX+ 395)** and **Radeon RX 7900 XTX
+(gfx1100, 24 GB)**, Linux, Python 3.12, `torch 2.14.1+rocm7.2`.
 
 This branch (`rocm`) carries the patches needed for a working AMD setup:
 
@@ -10,7 +10,7 @@ This branch (`rocm`) carries the patches needed for a working AMD setup:
 | `Size the backbone KV cache...` / `Attend only over the filled KV cache prefix` | Upstream PR #122 (author: Kotetsu Yamamoto). ~2.8x faster backbone. |
 | `Save audio via soundfile/ffmpeg instead of torchaudio` | `torchaudio.save` -> torchcodec -> CUDA `libnvrtc`, fails on ROCm. |
 | `Add HEARTMULA_NO_COMPILE escape hatch...` | `torch.compile` + prefix KV cache is ~5x slower; set `HEARTMULA_NO_COMPILE=1`. |
-| `Force math SDPA on ROCm...` | Fused SDPA miscomputes the local decoder on gfx1151 (noisy/unintelligible vocals). |
+| `Force math SDPA on ROCm...` | Fused SDPA miscomputes the local decoder on gfx1151 and gfx1100 (noisy/unintelligible vocals). |
 
 ## Quick start
 
@@ -24,8 +24,9 @@ PYTORCH_HIP_ALLOC_CONF=expandable_segments:True HEARTMULA_NO_COMPILE=1 \
 ```
 
 `bench_gen.py` prints load / backbone / codec timings, frames/s, RTF and peak VRAM.
-Use `--sdpa fused` to test whether the fused kernels work on your ROCm arch
-(gfx1100 may not need the math workaround; gfx1151 does).
+Math SDPA is required on ROCm: `--sdpa fused` / `HEARTMULA_SDPA=fused` is a
+debug-only opt-out and produces mumbled, unintelligible vocals on both gfx1151
+and gfx1100 with `torch 2.14.1+rocm7.2`.
 
 Check that the lyrics are intelligible (downloads `openai/whisper-small` on first run):
 
@@ -50,7 +51,7 @@ uv pip install --python $PY --no-deps \
     "torchtune==0.4.0" "torchao==0.9.0" "transformers==4.57.0" \
     "tokenizers==0.22.1" "accelerate==1.12.0" "numpy==2.0.2" \
     "tqdm==4.67.1" "vector-quantize-pytorch==1.27.15" \
-    safetensors soundfile einx frozendict cffi
+    safetensors soundfile einx frozendict cffi einops
 uv pip install --python $PY -c /tmp/constraints.txt \
     "datasets==3.6.0" "huggingface-hub>=0.34,<1.0" sentencepiece tiktoken \
     "blobfile>=2" omegaconf psutil Pillow
@@ -86,12 +87,11 @@ fp32 codec, `HEARTMULA_NO_COMPILE=1`, `cfg_scale=1.5`, math SDPA unless noted.
 | 8060S (gfx1151) | 120 s | 186.6 s | 8.04 | 118.3 s | 304.9 s | 2.54 | 14.83 GB |
 | 7900 XTX (gfx1100) | 30 s | 24.0 s | 15.66 | 7.8 s | 31.8 s | 1.06 | 14.07 GB |
 | 7900 XTX (gfx1100) | 120 s | 90.2 s | 16.64 | 14.9 s | 105.1 s | 0.88 | 14.83 GB |
-| 7900 XTX (gfx1100, `--sdpa fused`) | 30 s | 19.9 s | 18.91 | 6.9 s | 26.8 s | 0.89 | 14.05 GB |
 
-- On gfx1100 the fused SDPA kernels work and are ~21% faster than math; verify the
-  transcript with `scripts/rocm/check_audio.py` before relying on them.
 - Codec on the XTX is ~6-8x faster than on the 8060S (960 vs ~256 GB/s, 96 vs 40 CUs).
 - Load time was 16-19 s on the XTX test box (cold page cache after the 21 GB download).
+- `--sdpa fused` is ~21% faster on the XTX but its audio is mumbled/unintelligible
+  (confirmed on gfx1100), so it is not usable.
 
 ## Notes
 
@@ -101,3 +101,7 @@ fp32 codec, `HEARTMULA_NO_COMPILE=1`, `cfg_scale=1.5`, math SDPA unless noted.
   needed because `torchtune` imports it.
 - Measured on 8060S: backbone ~8-9 frames/s (12.5 = realtime), codec ~1.0x realtime,
   RTF ~2.5 for a 120 s clip, peak VRAM ~14.8 GB.
+- Measured on 7900 XTX: backbone ~16-17 frames/s, codec ~0.12x realtime, RTF ~0.9 for
+  a 120 s clip (faster than realtime), peak VRAM ~14.8 GB.
+- Fused SDPA is broken on both gfx1151 and gfx1100 with `torch 2.14.1+rocm7.2`; math
+  SDPA is the safe default on all ROCm.

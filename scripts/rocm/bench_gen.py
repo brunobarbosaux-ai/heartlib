@@ -55,7 +55,8 @@ def main():
     p.add_argument("--lazy_load", default="false")
     p.add_argument("--sdpa", default="auto", choices=["auto", "math", "fused"],
                    help="auto = heartlib ROCm default (math on ROCm); "
-                        "fused = re-enable flash/mem-efficient kernels")
+                        "fused = re-enable flash/mem-efficient kernels "
+                        "(DEBUG ONLY: known to produce mumbled audio on ROCm)")
     a = p.parse_args()
 
     if a.sdpa == "math":
