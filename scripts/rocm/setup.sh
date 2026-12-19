@@ -36,21 +36,32 @@ uv pip install --python "$PY" --no-deps \
     "torchtune==0.4.0" "torchao==0.9.0" "transformers==4.57.0" \
     "tokenizers==0.22.1" "accelerate==1.12.0" "numpy==2.0.2" \
     "tqdm==4.67.1" "vector-quantize-pytorch==1.27.15" \
-    safetensors soundfile einx frozendict cffi
+    safetensors soundfile einx frozendict cffi einops
 uv pip install --python "$PY" -c /tmp/heartlib_constraints.txt \
     "datasets==3.6.0" "huggingface-hub>=0.34,<1.0" sentencepiece tiktoken \
     "blobfile>=2" omegaconf psutil Pillow
 
 echo "==> 5/6  system audio libs"
-command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg libsndfile1
+if ! command -v ffmpeg >/dev/null; then
+    if command -v sudo >/dev/null && sudo -n true 2>/dev/null; then
+        sudo apt-get install -y ffmpeg libsndfile1
+    else
+        echo "WARNING: ffmpeg not found and passwordless sudo is unavailable."
+        echo "         WAV/FLAC output still works; install ffmpeg (e.g. a static"
+        echo "         build in ~/.local/bin) only if you need MP3."
+    fi
+fi
 
 if [[ "$DOWNLOAD" == "1" ]]; then
     echo "==> 6/6  downloading weights (~22 GB)"
-    command -v hf >/dev/null || pipx install --quiet "huggingface_hub[cli]"
+    HF="$ROOT/.venv/bin/hf"
+    if [[ ! -x "$HF" ]]; then
+        uv pip install --python "$PY" -c /tmp/heartlib_constraints.txt "huggingface-hub[cli]>=0.34,<1.0"
+    fi
     mkdir -p "$ROOT/ckpt"
-    hf download --local-dir "$ROOT/ckpt" 'HeartMuLa/HeartMuLaGen'
-    hf download --local-dir "$ROOT/ckpt/HeartMuLa-oss-3B" 'HeartMuLa/HeartMuLa-oss-3B-happy-new-year'
-    hf download --local-dir "$ROOT/ckpt/HeartCodec-oss" 'HeartMuLa/HeartCodec-oss-20260123'
+    "$HF" download --local-dir "$ROOT/ckpt" 'HeartMuLa/HeartMuLaGen'
+    "$HF" download --local-dir "$ROOT/ckpt/HeartMuLa-oss-3B" 'HeartMuLa/HeartMuLa-oss-3B-happy-new-year'
+    "$HF" download --local-dir "$ROOT/ckpt/HeartCodec-oss" 'HeartMuLa/HeartCodec-oss-20260123'
 fi
 
 echo

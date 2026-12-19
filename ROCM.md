@@ -27,6 +27,12 @@ PYTORCH_HIP_ALLOC_CONF=expandable_segments:True HEARTMULA_NO_COMPILE=1 \
 Use `--sdpa fused` to test whether the fused kernels work on your ROCm arch
 (gfx1100 may not need the math workaround; gfx1151 does).
 
+Check that the lyrics are intelligible (downloads `openai/whisper-small` on first run):
+
+```bash
+.venv/bin/python scripts/rocm/check_audio.py out/out_120s.wav
+```
+
 ## Manual setup
 
 ```bash
@@ -68,6 +74,24 @@ python ./examples/run_music_generation.py \
 
 `--cfg_scale 1.5` (the README/paper default; the example script defaults to 3.0).
 `.wav`/`.flac`/`.ogg` are written directly; `.mp3` goes through `ffmpeg`.
+
+## Benchmarks
+
+Same model (HeartMuLa-oss-3B-happy-new-year + HeartCodec-oss-20260123), bf16 backbone,
+fp32 codec, `HEARTMULA_NO_COMPILE=1`, `cfg_scale=1.5`, math SDPA unless noted.
+
+| GPU | Clip | Backbone | f/s | Codec | Total | RTF | Peak VRAM |
+|---|---|---|---|---|---|---|---|
+| 8060S (gfx1151) | 30 s | 41.7 s | 9.02 | 46.9 s | 88.6 s | 2.95 | 14.07 GB |
+| 8060S (gfx1151) | 120 s | 186.6 s | 8.04 | 118.3 s | 304.9 s | 2.54 | 14.83 GB |
+| 7900 XTX (gfx1100) | 30 s | 24.0 s | 15.66 | 7.8 s | 31.8 s | 1.06 | 14.07 GB |
+| 7900 XTX (gfx1100) | 120 s | 90.2 s | 16.64 | 14.9 s | 105.1 s | 0.88 | 14.83 GB |
+| 7900 XTX (gfx1100, `--sdpa fused`) | 30 s | 19.9 s | 18.91 | 6.9 s | 26.8 s | 0.89 | 14.05 GB |
+
+- On gfx1100 the fused SDPA kernels work and are ~21% faster than math; verify the
+  transcript with `scripts/rocm/check_audio.py` before relying on them.
+- Codec on the XTX is ~6-8x faster than on the 8060S (960 vs ~256 GB/s, 96 vs 40 CUs).
+- Load time was 16-19 s on the XTX test box (cold page cache after the 21 GB download).
 
 ## Notes
 
