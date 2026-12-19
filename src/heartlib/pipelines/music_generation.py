@@ -132,6 +132,12 @@ class HeartMuLaGenPipeline:
         
     def _apply_compile(self, model: HeartMuLa):
         """Apply torch.compile to backbone and decoder if requested."""
+        # Escape hatch: torch.compile recompiles on the per-frame-varying
+        # prefix mask (PR #122) and is much slower there. Set
+        # HEARTMULA_NO_COMPILE=1 to skip compilation.
+        if os.environ.get("HEARTMULA_NO_COMPILE", "").lower() in ("1", "true", "yes"):
+            print("HEARTMULA_NO_COMPILE set: skipping torch.compile")
+            return
         try:
             model.backbone = torch.compile(
                 model.backbone,
