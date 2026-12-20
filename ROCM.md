@@ -15,7 +15,7 @@ This branch (`rocm`) carries the patches needed for a working AMD setup:
 ## Quick start
 
 ```bash
-git clone -b rocm git@github.com:brunobarbosaux-ai/heartlib.git heartlib-rocm
+git clone -b rocm https://github.com/brunobarbosaux-ai/heartlib.git heartlib-rocm
 cd heartlib-rocm
 bash scripts/rocm/setup.sh --download     # venv + deps + ~22 GB weights
 PYTORCH_HIP_ALLOC_CONF=expandable_segments:True HEARTMULA_NO_COMPILE=1 \
