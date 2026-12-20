@@ -12,6 +12,29 @@ This branch (`rocm`) carries the patches needed for a working AMD setup:
 | `Add HEARTMULA_NO_COMPILE escape hatch...` | `torch.compile` + prefix KV cache is ~5x slower; set `HEARTMULA_NO_COMPILE=1`. |
 | `Force math SDPA on ROCm...` | Fused SDPA miscomputes the local decoder on gfx1151 and gfx1100 (noisy/unintelligible vocals). |
 
+## Prerequisites
+
+Provided by the OS / machine (the script does **not** install these):
+
+- Linux with a working ROCm install: amdgpu kernel driver, `/dev/kfd`, `rocm-smi`/`amd-smi`
+- `git`, `curl`, and internet access (GitHub, `download.pytorch.org`, `huggingface.co`)
+- ~50 GB free disk for `--download` (22 GB weights + ~8 GB venv/torch + outputs)
+- optional: `ffmpeg` (MP3 output only; WAV works without it), `libsndfile1`
+
+Installed by `scripts/rocm/setup.sh`:
+
+- `uv` (if missing) and a Python 3.12 venv in `./.venv`
+- `torch 2.14.1+rocm7.2`, `torchaudio 2.11.0+rocm7.2` (`--no-deps`)
+- this repo editable (`--no-deps`) plus pinned deps: `torchtune 0.4.0`,
+  `torchao 0.9.0`, `transformers 4.57.0`, `tokenizers 0.22.1`,
+  `accelerate 1.12.0`, `numpy 2.0.2`, `tqdm 4.67.1`,
+  `vector-quantize-pytorch 1.27.15`, `safetensors`, `soundfile`, `einx`,
+  `frozendict`, `cffi`, `einops`, `datasets 3.6.0`,
+  `huggingface-hub >=0.34,<1.0`, `sentencepiece`, `tiktoken`, `blobfile`,
+  `omegaconf`, `psutil`, `Pillow`
+- with `--download`: `HeartMuLaGen`, `HeartMuLa-oss-3B-happy-new-year`,
+  `HeartCodec-oss-20260123` into `./ckpt`
+
 ## Quick start
 
 ```bash

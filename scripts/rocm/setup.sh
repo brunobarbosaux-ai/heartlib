@@ -1,8 +1,31 @@
 #!/usr/bin/env bash
 # Set up heartlib (rocm branch) on Linux + AMD ROCm.
 #
-# Validated on Radeon 8060S (gfx1151) with ROCm 7.2.1 / torch 2.14.1+rocm7.2.
-# Expected to work on gfx1100 (RX 7900 XTX) with the same stack.
+# Validated on:
+#   - Radeon 8060S (gfx1151)       with ROCm 7.2.1 / torch 2.14.1+rocm7.2
+#   - Radeon RX 7900 XTX (gfx1100) with the same torch/ROCm stack
+#
+# PREREQUISITES (must already exist on the machine):
+#   - Linux with a working ROCm install (amdgpu kernel driver + /dev/kfd)
+#   - git, curl, internet access (GitHub, download.pytorch.org, huggingface.co)
+#   - ~50 GB free disk with --download (22 GB weights + ~8 GB venv/torch)
+#   - optional: ffmpeg (MP3 output) and libsndfile1; passwordless sudo is used
+#     only to apt-get those two if missing
+#
+# WHAT THIS SCRIPT INSTALLS:
+#   - uv (if missing) and a Python 3.12 venv in ./.venv
+#   - torch 2.14.1+rocm7.2 and torchaudio 2.11.0+rocm7.2 (--no-deps)
+#   - heartlib (this repo, editable, --no-deps) plus pinned deps:
+#     torchtune 0.4.0, torchao 0.9.0, transformers 4.57.0, tokenizers 0.22.1,
+#     accelerate 1.12.0, numpy 2.0.2, tqdm 4.67.1, vector-quantize-pytorch
+#     1.27.15, safetensors, soundfile, einx, frozendict, cffi, einops,
+#     datasets 3.6.0, huggingface-hub >=0.34,<1.0, sentencepiece, tiktoken,
+#     blobfile, omegaconf, psutil, Pillow
+#   - with --download: HeartMuLaGen, HeartMuLa-oss-3B-happy-new-year and
+#     HeartCodec-oss-20260123 into ./ckpt (~22 GB)
+#
+# WHAT IT DOES NOT INSTALL:
+#   - ROCm / amdgpu drivers (must be provided by the OS)
 #
 # Usage (from the repo root):
 #   bash scripts/rocm/setup.sh              # venv + deps
@@ -15,6 +38,21 @@ DOWNLOAD=0
 [[ "${1:-}" == "--download" ]] && DOWNLOAD=1
 
 export PATH="$HOME/.local/bin:$PATH"
+
+echo "==> 0/6  preflight"
+if [[ ! -e /dev/kfd ]]; then
+    echo "ERROR: /dev/kfd not found - is the amdgpu kernel driver / ROCm installed?" >&2
+    exit 1
+fi
+if [[ "$DOWNLOAD" == "1" ]]; then
+    avail_gb=$(df -Pk "$ROOT" | awk 'NR==2{print int($4/1024/1024)}')
+    if (( avail_gb < 50 )); then
+        echo "ERROR: ${avail_gb} GB free at $ROOT; need >= 50 GB for --download" >&2
+        exit 1
+    fi
+fi
+command -v git >/dev/null || { echo "ERROR: git not found" >&2; exit 1; }
+command -v curl >/dev/null || { echo "ERROR: curl not found" >&2; exit 1; }
 
 echo "==> 1/6  uv + python 3.12"
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
